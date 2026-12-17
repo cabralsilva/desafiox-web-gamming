@@ -7,6 +7,8 @@ import type { IPage } from "@/types/paging";
 
 export const MARKET_PAGE_LIMIT = 20;
 
+const MARKET_SEARCH_TEXT_FIELDS = "code,account.nickName,challenge.name,challenge.championship.name";
+
 export const MARKET_SORT_FIELDS: SortField[] = [
   { value: "_id", label: "Recentes" },
   { value: "code", label: "Código" },
@@ -81,6 +83,7 @@ export function marketTicketSearchPath(signedIn: boolean, input: MarketSearchInp
     populate: MARKET_TICKET_POPULATE,
     select: MARKET_TICKET_SELECT,
     searchText: input.searchText ?? "",
+    searchTextFields: MARKET_SEARCH_TEXT_FIELDS,
     orderBy: input.orderBy ?? "_id",
     orderSense: input.orderSense ?? "desc",
     page: String(input.page ?? 1),

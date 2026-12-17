@@ -33,6 +33,7 @@ describe("consulta de tickets do mercado", () => {
     expect(params.get("populate")).toBe(MARKET_TICKET_POPULATE);
     expect(params.get("select")).toBe(MARKET_TICKET_SELECT);
     expect(params.get("searchText")).toBe("");
+    expect(params.get("searchTextFields")).toBe("code,account.nickName,challenge.name,challenge.championship.name");
     expect(params.get("orderBy")).toBe("_id");
     expect(params.get("orderSense")).toBe("desc");
     expect(params.get("page")).toBe("1");
@@ -132,6 +133,7 @@ describe("consulta de tickets do mercado", () => {
     expect(params.get("saleAuthorized")).toBe("true");
     expect(params.get("account._id")).toBe("conta-1");
     expect(params.get("searchText")).toBe("BX-1042");
+    expect(params.get("searchTextFields")).toBe("code,account.nickName,challenge.name,challenge.championship.name");
     expect(page.items.map((item) => item._id)).toEqual(["t9"]);
   });
 });

@@ -31,7 +31,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="pt-BR" className={gantari.variable}>
+    <html lang="pt-BR" className={gantari.variable} suppressHydrationWarning>
       <body className="flex min-h-dvh flex-col font-body">
         <SessionProvider>
           <AuthDialogHost>

@@ -12,6 +12,7 @@ export interface IMarketTicketCard {
   _id: TicketJson["_id"];
   code: TicketJson["code"];
   saleAuthorized: TicketJson["saleAuthorized"];
+  statusInGamming: string;
   points: number;
   marketValue?: { value: number };
   inNegotiation: boolean;
@@ -44,6 +45,7 @@ export const MARKET_TICKET_SELECT = [
   "code",
   "points",
   "saleAuthorized",
+  "statusInGamming",
   "marketValue.value",
   "account._id",
   "account.nickName",
@@ -64,9 +66,10 @@ export const MARKET_TICKET_SELECT = [
   "ticketTransfers.createdAtDateTime",
 ].join(",");
 
-export type MarketTicketAction = "buy" | "propose" | "own" | "negotiating";
+export type MarketTicketAction = "buy" | "propose" | "own" | "negotiating" | "dropped";
 
 export function marketTicketAction(ticket: IMarketTicketCard, accountId: string | null): MarketTicketAction {
+  if (ticket.statusInGamming === "DROPPED") return "dropped";
   if (ticket.inNegotiation) return "negotiating";
   if (accountId && ticket.accountId && ticket.accountId === accountId) return "own";
   return ticket.saleAuthorized ? "buy" : "propose";

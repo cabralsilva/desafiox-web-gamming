@@ -48,6 +48,7 @@ describe("consulta de tickets do mercado", () => {
       "code",
       "points",
       "saleAuthorized",
+      "statusInGamming",
       "marketValue.value",
       "account._id",
       "account.nickName",
@@ -211,6 +212,18 @@ describe("lista do mercado", () => {
       ],
     });
     expect(requestedOnly?.negotiationExpiresAt).toBe("2026-11-22T12:00:00.000Z");
+    const dropped = readMarketTicket({
+      _id: "t4",
+      code: "BX-4",
+      saleAuthorized: true,
+      statusInGamming: "DROPPED",
+      points: 2,
+      marketValue: { value: 10 },
+      account: { _id: "acc-4", nickName: "lia_dx" },
+      challenge: { name: "Copa", budgetAccumulated: 10, championship: { name: "Libertadores", modality: "SOCCER" } },
+    });
+    expect(dropped?.statusInGamming).toBe("DROPPED");
+    expect(dropped ? marketTicketAction(dropped, null) : null).toBe("dropped");
     expect(marketTicketAction(own, own.accountId)).toBe("own");
     expect(marketTicketAction(own, "outra-conta")).toBe("buy");
     expect(marketTicketAction(marketTicketCatalog[1], null)).toBe("propose");

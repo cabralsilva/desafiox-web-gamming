@@ -112,6 +112,7 @@ export function readMarketTicket(value: unknown): IMarketTicketCard | null {
     _id: id,
     code,
     saleAuthorized: record.saleAuthorized === true,
+    statusInGamming: text(record.statusInGamming),
     points: finiteNumber(record.points) ?? 0,
     marketValue: marketValue == null ? undefined : { value: marketValue },
     inNegotiation: negotiation.inNegotiation,

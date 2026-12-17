@@ -32,7 +32,23 @@ describe("consulta de desafios", () => {
     expect(params.get("orderBy")).toBe("_id");
     expect(params.get("orderSense")).toBe("desc");
     expect(params.get("statusIn")).toBeNull();
+    expect(params.get("tickets.statusInGamming")).toBeNull();
     expect(params.get("token")).toBeNull();
+  });
+
+  it("filtra meus tickets na rota autenticada", () => {
+    const active = new URL(
+      `http://api.test${challengeSearchPath(true, { ticketsStatus: "SCALLING" })}`,
+    ).searchParams;
+    const eliminated = new URL(
+      `http://api.test${challengeSearchPath(true, { ticketsStatus: "DROPPED" })}`,
+    ).searchParams;
+    const guest = new URL(
+      `http://api.test${challengeSearchPath(false, { ticketsStatus: "SCALLING" })}`,
+    ).searchParams;
+    expect(active.get("tickets.statusInGamming")).toBe("SCALLING");
+    expect(eliminated.get("tickets.statusInGamming")).toBe("DROPPED");
+    expect(guest.get("tickets.statusInGamming")).toBeNull();
   });
 
   it("usa a rota da sessão com tickets, busca, ordem e status", () => {
@@ -97,11 +113,13 @@ describe("consulta de desafios", () => {
         return new Response(JSON.stringify({ items: [challenge("9")], paging: paging(1) }), { status: 200 });
       },
     });
-    const page = await loadChallengePage({ ...query, tickets: null }, true, request);
+    const page = await loadChallengePage(query, true, request);
+    const params = new URL(requested).searchParams;
     expect(authorization).toBe("Bearer jwt-valido");
     expect(requested.startsWith("http://api.test/challenge?")).toBe(true);
     expect(requested.includes("jwt-valido")).toBe(false);
-    expect(requested.includes("statusIn=RUNNING")).toBe(true);
+    expect(params.get("statusIn")).toBe("RUNNING");
+    expect(params.get("tickets.statusInGamming")).toBe("SCALLING");
     expect(page.items.map((item) => item._id)).toEqual(["9"]);
   });
 });

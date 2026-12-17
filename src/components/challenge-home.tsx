@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BuyTicketsDialog } from "@/components/buy-tickets-dialog";
 import { ChallengeCard } from "@/components/challenge-card";
 import { type FilterGroupItem } from "@/components/filter-tags";
@@ -38,13 +38,16 @@ export function ChallengeHome({ query }: { query: ChallengeListQuery }) {
   const [rules, setRules] = useState<IPublicChallengeCard | null>(null);
   const [buying, setBuying] = useState<IPublicChallengeCard | null>(null);
   const hasFilter = Boolean(query.q || query.status || (signedIn && query.tickets));
+  const { q, status, tickets, orderBy, orderSense, page: pageNumber } = query;
+  const queryRef = useRef(query);
+  queryRef.current = query;
 
   useEffect(() => {
     if (!ready) return;
     let cancelled = false;
     setPhase("loading");
     setFailure(null);
-    void loadChallengePage(query, signedIn)
+    void loadChallengePage(queryRef.current, signedIn)
       .then((result) => {
         if (cancelled) return;
         setPage(result);
@@ -59,7 +62,7 @@ export function ChallengeHome({ query }: { query: ChallengeListQuery }) {
     return () => {
       cancelled = true;
     };
-  }, [ready, query, signedIn]);
+  }, [ready, signedIn, q, status, tickets, orderBy, orderSense, pageNumber]);
 
   const items = phase === "ready" && page ? page.items : [];
   const paging = page?.paging ?? buildPaging(0, query.page, CHALLENGE_PAGE_LIMIT);
@@ -84,10 +87,11 @@ export function ChallengeHome({ query }: { query: ChallengeListQuery }) {
         hrefFor={(patch) => challengeHref(query, patch)}
         searchLabel="Buscar desafio"
         searchPlaceholder="Digite o nome do desafio, campeonato e etc para iniciar a busca"
+        loading={phase === "loading"}
         empty={
           <div className="mt-8 rounded-lg border border-border bg-card p-6">
             <p className="text-sm text-muted-foreground">
-              {phase === "loading" ? "Carregando desafios…" : phase === "error" ? failure : "Nenhum desafio encontrado."}
+              {phase === "error" ? failure : "Nenhum desafio encontrado."}
             </p>
             {phase === "ready" && hasFilter ? (
               <Link href="/" className="mt-4 inline-flex h-11 items-center text-sm font-semibold text-primary">

@@ -1,6 +1,6 @@
 import type { ApiRequestOptions } from "@/lib/api";
 import { apiRequest } from "@/lib/api";
-import { challengeMatchesTickets, CHALLENGE_PAGE_LIMIT, type ChallengeListQuery } from "@/lib/queries/challengeList";
+import { CHALLENGE_PAGE_LIMIT, type ChallengeListQuery, type ChallengeTicketFilter } from "@/lib/queries/challengeList";
 import { buildPaging, readPaging } from "@/lib/paging";
 import type { IPage } from "@/types/paging";
 import {
@@ -18,6 +18,7 @@ export type ChallengeSearchInput = {
   orderSense?: "asc" | "desc";
   searchText?: string;
   statusIn?: string[];
+  ticketsStatus?: string | null;
 };
 
 type ChallengeRequest = (path: string, options?: ApiRequestOptions) => Promise<Response>;
@@ -39,6 +40,7 @@ export function challengeSearchPath(signedIn: boolean, input: ChallengeSearchInp
     limit: String(input.limit ?? CHALLENGE_PAGE_LIMIT),
   });
   if (input.statusIn && input.statusIn.length > 0) params.set("statusIn", input.statusIn.join(","));
+  if (signedIn && input.ticketsStatus) params.set("tickets.statusInGamming", input.ticketsStatus);
   return `${signedIn ? "/challenge" : "/public/challenge"}?${params.toString()}`;
 }
 
@@ -97,11 +99,7 @@ export async function loadChallengePage(
   if (!response.ok) throw new Error(await failureMessage(response));
   const page = readChallengePage(await response.json(), signedIn);
   if (!page) throw new Error("Não foi possível carregar os desafios.");
-  if (!signedIn || !query.tickets) return page;
-  return {
-    ...page,
-    items: page.items.filter((item) => challengeMatchesTickets(item, query.tickets, true)),
-  };
+  return page;
 }
 
 function pathForQuery(query: ChallengeListQuery, signedIn: boolean) {
@@ -112,7 +110,13 @@ function pathForQuery(query: ChallengeListQuery, signedIn: boolean) {
     orderSense: query.orderSense,
     searchText: query.q,
     statusIn: query.status ? [query.status] : [],
+    ticketsStatus: ticketStatusParam(query.tickets, signedIn),
   });
+}
+
+function ticketStatusParam(tickets: ChallengeTicketFilter | null, signedIn: boolean) {
+  if (!signedIn || !tickets) return null;
+  return tickets === "active" ? "SCALLING" : "DROPPED";
 }
 
 function summarizeTickets(value: unknown): IMyTicketsSummary {

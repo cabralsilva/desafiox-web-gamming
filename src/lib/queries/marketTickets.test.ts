@@ -1,71 +1,138 @@
 import { describe, expect, it } from "vitest";
+import { createApiClient } from "@/lib/api";
 import { readPhoneVerified, transferProposalBody } from "@/lib/ticket-transfer";
 import { marketTicketCatalog } from "@/mocks/market";
 import { marketTicketAction } from "@/types/marketTicket";
 import {
-  listMarketTickets,
+  loadMarketPage,
   MARKET_PAGE_LIMIT,
+  marketTicketSearchPath,
   parseMarketQuery,
-  publicMarketTicketPath,
   readMarketPage,
   readMarketTicket,
+  type MarketListQuery,
 } from "@/lib/queries/marketTickets";
-import { MARKET_CHALLENGE_STATUS, MARKET_TICKET_POPULATE, MARKET_TICKET_SELECT } from "@/types/marketTicket";
+import { MARKET_TICKET_POPULATE, MARKET_TICKET_SELECT } from "@/types/marketTicket";
 
-const guest = {
-  q: "",
-  page: 1,
-  orderBy: "_id",
-  orderSense: "desc" as const,
-  view: "grid" as const,
-  availability: null,
-  owner: null,
+const query: MarketListQuery = {
+  q: "BX-1042",
+  page: 2,
+  orderBy: "points",
+  orderSense: "asc",
+  view: "grid",
+  availability: "sale",
+  owner: "me",
   ticketId: null,
-  signedIn: false,
-  accountId: null,
 };
 
-describe("pesquisa pública do mercado", () => {
-  it("usa a consulta de tickets em jogo, com campeonato, rodadas e dono", () => {
-    const params = new URL(`http://api.test${publicMarketTicketPath()}`).searchParams;
+describe("consulta de tickets do mercado", () => {
+  it("usa a rota pública sem dono e sem token na query", () => {
+    const path = marketTicketSearchPath(false, { accountId: "conta-1", owner: "me" });
+    const params = new URL(`http://api.test${path}`).searchParams;
+    expect(path.startsWith("/public/ticket?")).toBe(true);
     expect(params.get("populate")).toBe(MARKET_TICKET_POPULATE);
     expect(params.get("select")).toBe(MARKET_TICKET_SELECT);
-    expect(params.get("challenge.statusIn")).toBe(MARKET_CHALLENGE_STATUS);
-    expect(params.get("statusInGamming")).toBe("SCALLING");
+    expect(params.get("searchText")).toBe("");
+    expect(params.get("orderBy")).toBe("_id");
+    expect(params.get("orderSense")).toBe("desc");
     expect(params.get("page")).toBe("1");
     expect(params.get("limit")).toBe(String(MARKET_PAGE_LIMIT));
-    expect(params.getAll("challenge.currentRound")).toEqual([]);
+    expect(params.get("saleAuthorized")).toBeNull();
+    expect(params.get("account._id")).toBeNull();
+    expect(params.get("account")).toBeNull();
+    expect(params.get("token")).toBeNull();
+    expect(path.includes(" ")).toBe(false);
+    expect(path.includes("%20")).toBe(false);
     for (const field of [
       "code",
-      "saleAuthorized",
-      "account.nickName",
       "points",
+      "saleAuthorized",
+      "marketValue.value",
+      "account._id",
+      "account.nickName",
+      "challenge._id",
       "challenge.name",
-      "challenge.currentRound",
+      "challenge.slug",
+      "challenge.budgetAccumulated",
+      "challenge.currentRound._id",
+      "challenge.currentRound.globalRoundIndex",
+      "challenge.roundEnd._id",
+      "challenge.roundEnd.globalRoundIndex",
+      "challenge.championship._id",
       "challenge.championship.name",
       "challenge.championship.modality",
-      "challenge.roundEnd.globalRoundIndex",
-      "marketValue.value",
-      "challenge.budgetAccumulated",
+      "ticketTransfers._id",
+      "ticketTransfers.accountOrigin.nickName",
+      "ticketTransfers.accountDestination.nickName",
+      "ticketTransfers.createdAtDateTime",
     ]) {
       expect(params.get("select")).toContain(field);
     }
   });
 
-  it("manda venda liberada e o dono da sessão na query", () => {
-    const params = new URL(`http://api.test${publicMarketTicketPath({
-      search: "BX-1042",
-      availability: "sale",
-      owner: "me",
-      accountId: "conta-1",
-      orderBy: "points",
-      orderSense: "asc",
-    })}`).searchParams;
-    expect(params.get("searchText")).toBe("BX-1042");
+  it("filtra venda, proposta e o dono da sessão", () => {
+    const filters = {
+      searchText: query.q,
+      page: query.page,
+      orderBy: query.orderBy,
+      orderSense: query.orderSense,
+      availability: query.availability,
+      owner: query.owner,
+    };
+    const sale = new URL(`http://api.test${marketTicketSearchPath(true, { ...filters, accountId: "conta-1" })}`).searchParams;
+    const proposal = new URL(
+      `http://api.test${marketTicketSearchPath(true, { ...filters, availability: "proposal", owner: null })}`,
+    ).searchParams;
+    const guest = new URL(`http://api.test${marketTicketSearchPath(false, filters)}`).searchParams;
+    expect(sale.get("searchText")).toBe("BX-1042");
+    expect(sale.get("saleAuthorized")).toBe("true");
+    expect(sale.get("account._id")).toBe("conta-1");
+    expect(proposal.get("saleAuthorized")).toBe("false");
+    expect(proposal.get("account._id")).toBeNull();
+    expect(guest.get("saleAuthorized")).toBe("true");
+    expect(guest.get("account._id")).toBeNull();
+    expect(guest.get("orderBy")).toBe("points");
+    expect(guest.get("orderSense")).toBe("asc");
+    expect(guest.get("page")).toBe("2");
+  });
+
+  it("pede a rota da sessão com o token só no header", async () => {
+    let authorization: string | null = null;
+    let requested = "";
+    const request = createApiClient({
+      baseUrl: "http://api.test",
+      getToken: () => "jwt-valido",
+      onUnauthorized: () => undefined,
+      fetchFn: async (url, init) => {
+        requested = String(url);
+        authorization = new Headers(init?.headers).get("authorization");
+        return new Response(
+          JSON.stringify({
+            items: [
+              {
+                _id: "t9",
+                code: "BX-9",
+                saleAuthorized: true,
+                points: 1,
+                account: { _id: "conta-1", nickName: "maria_dx" },
+                challenge: { name: "Copa", championship: { name: "Libertadores", modality: "SOCCER" } },
+              },
+            ],
+            paging: { total: 1, page: 2, limit: 20, totalPages: 1, startIndex: 1, endIndex: 1 },
+          }),
+          { status: 200 },
+        );
+      },
+    });
+    const page = await loadMarketPage(query, true, "conta-1", request);
+    const params = new URL(requested).searchParams;
+    expect(authorization).toBe("Bearer jwt-valido");
+    expect(requested.startsWith("http://api.test/ticket?")).toBe(true);
+    expect(requested.includes("jwt-valido")).toBe(false);
     expect(params.get("saleAuthorized")).toBe("true");
-    expect(params.get("account")).toBe("conta-1");
-    expect(params.get("orderBy")).toBe("points");
-    expect(params.get("orderSense")).toBe("asc");
+    expect(params.get("account._id")).toBe("conta-1");
+    expect(params.get("searchText")).toBe("BX-1042");
+    expect(page.items.map((item) => item._id)).toEqual(["t9"]);
   });
 });
 
@@ -147,44 +214,16 @@ describe("lista do mercado", () => {
     expect(marketTicketAction(marketTicketCatalog[1], null)).toBe("propose");
   });
 
-  it("filtra disponibilidade para todos e dono só com sessão", () => {
-    const sale = listMarketTickets(marketTicketCatalog, { ...guest, availability: "sale" });
-    const proposal = listMarketTickets(marketTicketCatalog, { ...guest, availability: "proposal" });
-    const negotiation = listMarketTickets(marketTicketCatalog, { ...guest, availability: "negotiation" });
-    expect(sale.items.every((item) => item.saleAuthorized && !item.inNegotiation)).toBe(true);
-    expect(proposal.items.every((item) => !item.saleAuthorized && !item.inNegotiation)).toBe(true);
-    expect(negotiation.items.every((item) => item.inNegotiation)).toBe(true);
-
-    const guestOwner = listMarketTickets(marketTicketCatalog, {
-      ...guest,
+  it("ignora os filtros removidos na URL", () => {
+    expect(parseMarketQuery({ availability: "sale", owner: "me", ticket: "abc" })).toMatchObject({
+      availability: "sale",
       owner: "me",
-      accountId: marketTicketCatalog[0].accountId,
+      ticketId: "abc",
     });
-    expect(guestOwner.items).toHaveLength(marketTicketCatalog.length);
-
-    const mine = listMarketTickets(marketTicketCatalog, {
-      ...guest,
-      signedIn: true,
-      owner: "me",
-      accountId: "acct-maria",
+    expect(parseMarketQuery({ availability: "negotiation", owner: "others" })).toMatchObject({
+      availability: null,
+      owner: null,
     });
-    expect(mine.items.map((item) => item.code)).toEqual(["BX-1042"]);
-
-    const others = listMarketTickets(marketTicketCatalog, {
-      ...guest,
-      signedIn: true,
-      owner: "others",
-      accountId: "acct-maria",
-    });
-    expect(others.items.some((item) => item.accountId === "acct-maria")).toBe(false);
-  });
-
-  it("busca por código, desafio ou campeonato", () => {
-    const byCode = listMarketTickets(marketTicketCatalog, { ...guest, q: "bx-4418" });
-    const byCup = listMarketTickets(marketTicketCatalog, { ...guest, q: "libertadores" });
-    expect(byCode.items.map((item) => item.code)).toEqual(["BX-4418"]);
-    expect(byCup.items.every((item) => item.challenge.championship.name === "Copa Libertadores")).toBe(true);
-    expect(parseMarketQuery({ availability: "sale", owner: "eu", ticket: "abc" }).ticketId).toBe("abc");
     expect(parseMarketQuery({ owner: "eu" }).owner).toBeNull();
   });
 });

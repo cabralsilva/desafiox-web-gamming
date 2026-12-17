@@ -1,13 +1,8 @@
+import type { ApiRequestOptions } from "@/lib/api";
 import { apiRequest } from "@/lib/api";
-import { parseListingControls, sortByField, type ListingControls, type SortField } from "@/lib/listing";
-import { buildPaging, readPaging, sliceByPaging } from "@/lib/paging";
-import { marketTicketCatalog } from "@/mocks/market";
-import {
-  MARKET_CHALLENGE_STATUS,
-  MARKET_TICKET_POPULATE,
-  MARKET_TICKET_SELECT,
-  type IMarketTicketCard,
-} from "@/types/marketTicket";
+import { parseListingControls, type ListingControls, type SortField } from "@/lib/listing";
+import { buildPaging, readPaging } from "@/lib/paging";
+import { MARKET_TICKET_POPULATE, MARKET_TICKET_SELECT, type IMarketTicketCard } from "@/types/marketTicket";
 import type { IPage } from "@/types/paging";
 
 export const MARKET_PAGE_LIMIT = 20;
@@ -21,8 +16,8 @@ export const MARKET_SORT_FIELDS: SortField[] = [
   { value: "challenge.name", label: "Desafio" },
 ];
 
-const AVAILABILITY = ["sale", "proposal", "negotiation"] as const;
-const OWNERS = ["me", "others"] as const;
+const AVAILABILITY = ["sale", "proposal"] as const;
+const OWNERS = ["me"] as const;
 
 export type MarketAvailability = (typeof AVAILABILITY)[number];
 export type MarketOwnerFilter = (typeof OWNERS)[number];
@@ -64,59 +59,37 @@ export function marketHref(query: MarketListQuery, patch: Partial<MarketListQuer
   return search ? `/mercado?${search}` : "/mercado";
 }
 
-export function publicMarketTicketPath(
-  input: {
-    page?: number;
-    limit?: number;
-    orderBy?: string;
-    orderSense?: "asc" | "desc";
-    search?: string;
-    availability?: MarketAvailability | null;
-    owner?: MarketOwnerFilter | null;
-    accountId?: string | null;
-  } = {},
-) {
+export type MarketSearchInput = {
+  page?: number;
+  limit?: number;
+  orderBy?: string;
+  orderSense?: "asc" | "desc";
+  searchText?: string;
+  availability?: MarketAvailability | null;
+  owner?: MarketOwnerFilter | null;
+  accountId?: string | null;
+};
+
+type MarketRequest = (path: string, options?: ApiRequestOptions) => Promise<Response>;
+
+/**
+ * Visitante: GET /public/ticket. Sessão: GET /ticket.
+ * O token da sessão vai só no header Authorization.
+ */
+export function marketTicketSearchPath(signedIn: boolean, input: MarketSearchInput = {}) {
   const params = new URLSearchParams({
     populate: MARKET_TICKET_POPULATE,
     select: MARKET_TICKET_SELECT,
-    page: String(input.page ?? 1),
-    limit: String(input.limit ?? MARKET_PAGE_LIMIT),
+    searchText: input.searchText ?? "",
     orderBy: input.orderBy ?? "_id",
     orderSense: input.orderSense ?? "desc",
+    page: String(input.page ?? 1),
+    limit: String(input.limit ?? MARKET_PAGE_LIMIT),
   });
-  params.set("challenge.statusIn", MARKET_CHALLENGE_STATUS);
-  params.set("statusInGamming", "SCALLING");
-  const search = input.search?.trim();
-  if (search) params.set("searchText", search);
   if (input.availability === "sale") params.set("saleAuthorized", "true");
   if (input.availability === "proposal") params.set("saleAuthorized", "false");
-  if (input.owner === "me" && input.accountId) params.set("account", input.accountId);
-  if (input.owner === "others" && input.accountId) params.set("accountNotIn", input.accountId);
-  return `/public/ticket?${params.toString()}`;
-}
-
-export function listMarketTickets(
-  items: IMarketTicketCard[],
-  query: MarketListQuery & { signedIn: boolean; accountId: string | null },
-): IPage<IMarketTicketCard> {
-  const q = query.q.trim().toLocaleLowerCase("pt-BR");
-  const filtered = items.filter((item) => {
-    if (query.availability === "sale" && !(item.saleAuthorized && !item.inNegotiation)) return false;
-    if (query.availability === "proposal" && !(!item.saleAuthorized && !item.inNegotiation)) return false;
-    if (query.availability === "negotiation" && !item.inNegotiation) return false;
-    if (q) {
-      const haystack = [item.code, item.challenge.name, item.challenge.championship.name]
-        .join(" ")
-        .toLocaleLowerCase("pt-BR");
-      if (!haystack.includes(q)) return false;
-    }
-    if (!query.signedIn || !query.owner || !query.accountId) return true;
-    const mine = item.accountId === query.accountId;
-    return query.owner === "me" ? mine : !mine;
-  });
-  const ordered = sortByField(filtered, query.orderBy, query.orderSense);
-  const paging = buildPaging(ordered.length, query.page, MARKET_PAGE_LIMIT);
-  return { items: sliceByPaging(ordered, paging), paging };
+  if (signedIn && input.owner === "me" && input.accountId) params.set("account._id", input.accountId);
+  return `${signedIn ? "/ticket" : "/public/ticket"}?${params.toString()}`;
 }
 
 export function readMarketTicket(value: unknown): IMarketTicketCard | null {
@@ -169,59 +142,35 @@ export function readMarketPage(payload: unknown): IPage<IMarketTicketCard> | nul
   return { items, paging };
 }
 
-export async function loadMarketPage(query: MarketListQuery): Promise<IPage<IMarketTicketCard>> {
-  const live = await loadLiveMarket(query, null);
-  if (live) return refineLivePage(live, query.availability);
-  return listMarketTickets(marketTicketCatalog, { ...query, owner: null, signedIn: false, accountId: null });
-}
-
-export async function loadMarketForSession(
+export async function loadMarketPage(
   query: MarketListQuery,
-  accountId: string,
+  signedIn: boolean,
+  accountId: string | null,
+  request: MarketRequest = apiRequest,
 ): Promise<IPage<IMarketTicketCard>> {
-  const live = await loadLiveMarket(query, accountId);
-  if (live) return refineLivePage(live, query.availability);
-  return listMarketTickets(marketTicketCatalog, { ...query, signedIn: true, accountId });
+  const response = await request(pathFor(query, signedIn, accountId), { auth: signedIn });
+  if (!response.ok) throw new Error(await failureMessage(response));
+  const page = readMarketPage(await response.json());
+  if (!page) throw new Error("Não foi possível carregar os tickets.");
+  return page;
 }
 
-async function loadLiveMarket(query: MarketListQuery, accountId: string | null): Promise<IPage<IMarketTicketCard> | null> {
-  if (!process.env.NEXT_PUBLIC_API_URL) return null;
-  try {
-    const response = await apiRequest(pathFor(query, accountId));
-    if (response.ok) return readMarketPage(await response.json());
-    if (!accountId || !query.owner) return null;
-    const plain = await apiRequest(pathFor({ ...query, owner: null }, null));
-    if (!plain.ok) return null;
-    const page = readMarketPage(await plain.json());
-    if (!page) return null;
-    return listMarketTickets(page.items, { ...query, page: 1, signedIn: true, accountId });
-  } catch {
-    return null;
-  }
-}
-
-function pathFor(query: MarketListQuery, accountId: string | null) {
-  return publicMarketTicketPath({
+function pathFor(query: MarketListQuery, signedIn: boolean, accountId: string | null) {
+  return marketTicketSearchPath(signedIn, {
     page: query.page,
     limit: MARKET_PAGE_LIMIT,
     orderBy: query.orderBy,
     orderSense: query.orderSense,
-    search: query.q,
-    availability: query.availability === "negotiation" ? null : query.availability,
-    owner: accountId ? query.owner : null,
+    searchText: query.q,
+    availability: query.availability,
+    owner: signedIn ? query.owner : null,
     accountId,
   });
 }
 
-function refineLivePage(page: IPage<IMarketTicketCard>, availability: MarketAvailability | null): IPage<IMarketTicketCard> {
-  if (availability === "negotiation") {
-    const items = page.items.filter((item) => item.inNegotiation);
-    return { items, paging: buildPaging(items.length, 1, page.paging.limit) };
-  }
-  if (availability === "sale" || availability === "proposal") {
-    return { ...page, items: page.items.filter((item) => !item.inNegotiation) };
-  }
-  return page;
+async function failureMessage(response: Response) {
+  const data = (await response.json().catch(() => null)) as { message?: unknown } | null;
+  return typeof data?.message === "string" && data.message ? data.message : "Não foi possível carregar os tickets.";
 }
 
 function pageRecord(payload: unknown): Record<string, unknown> | null {

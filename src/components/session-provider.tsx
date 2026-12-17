@@ -12,6 +12,7 @@ import { walletMovementCatalog } from "@/mocks/wallet";
 const VALUES_VISIBLE_KEY = "desafiox_wallet_values_visible";
 
 type SessionContextValue = {
+  ready: boolean;
   signedIn: boolean;
   balance: number | null;
   balanceStatus: "idle" | "loading" | "ready" | "unavailable";
@@ -94,6 +95,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<SessionContextValue>(
     () => ({
+      ready,
       signedIn: Boolean(token),
       balance,
       balanceStatus,
@@ -101,7 +103,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       valuesVisible,
       toggleValuesVisible,
     }),
-    [token, balance, balanceStatus, reloadBalance, valuesVisible, toggleValuesVisible],
+    [ready, token, balance, balanceStatus, reloadBalance, valuesVisible, toggleValuesVisible],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

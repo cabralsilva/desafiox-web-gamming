@@ -53,6 +53,17 @@ export function challengeHref(query: ChallengeListQuery, patch: Partial<Challeng
   return search ? `/?${search}` : "/";
 }
 
+export function challengeMatchesTickets(
+  item: IPublicChallengeCard,
+  tickets: ChallengeTicketFilter | null,
+  signedIn: boolean,
+): boolean {
+  if (!signedIn || !tickets) return true;
+  const summary = item.myTickets;
+  if (tickets === "active") return (summary?.active ?? 0) > 0;
+  return Boolean(summary && summary.total > 0 && summary.active === 0);
+}
+
 export function listChallenges(
   items: IPublicChallengeCard[],
   query: ChallengeListQuery & { signedIn: boolean },
@@ -62,10 +73,7 @@ export function listChallenges(
     if (item.status === "DRAFT") return false;
     if (query.status && item.status !== query.status) return false;
     if (q && !item.name.toLocaleLowerCase("pt-BR").includes(q)) return false;
-    if (!query.signedIn || !query.tickets) return true;
-    const summary = item.myTickets;
-    if (query.tickets === "active") return (summary?.active ?? 0) > 0;
-    return Boolean(summary && summary.total > 0 && summary.active === 0);
+    return challengeMatchesTickets(item, query.tickets, query.signedIn);
   });
   const ordered = sortByField(filtered, query.orderBy, query.orderSense);
   const paging = buildPaging(ordered.length, query.page, CHALLENGE_PAGE_LIMIT);

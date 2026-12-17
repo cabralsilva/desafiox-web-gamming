@@ -33,22 +33,28 @@ describe("consulta de desafios", () => {
     expect(params.get("orderSense")).toBe("desc");
     expect(params.get("statusIn")).toBeNull();
     expect(params.get("tickets.statusInGamming")).toBeNull();
+    expect(params.get("tickets.statusInGammingIn")).toBeNull();
     expect(params.get("token")).toBeNull();
   });
 
   it("filtra meus tickets na rota autenticada", () => {
     const active = new URL(
-      `http://api.test${challengeSearchPath(true, { ticketsStatus: "SCALLING" })}`,
+      `http://api.test${challengeSearchPath(true, { ticketsStatus: ["SCALLING"] })}`,
     ).searchParams;
     const eliminated = new URL(
-      `http://api.test${challengeSearchPath(true, { ticketsStatus: "DROPPED" })}`,
+      `http://api.test${challengeSearchPath(true, { ticketsStatus: ["DROPPED"] })}`,
+    ).searchParams;
+    const both = new URL(
+      `http://api.test${challengeSearchPath(true, { ticketsStatus: ["SCALLING", "DROPPED"] })}`,
     ).searchParams;
     const guest = new URL(
-      `http://api.test${challengeSearchPath(false, { ticketsStatus: "SCALLING" })}`,
+      `http://api.test${challengeSearchPath(false, { ticketsStatus: ["SCALLING"] })}`,
     ).searchParams;
-    expect(active.get("tickets.statusInGamming")).toBe("SCALLING");
-    expect(eliminated.get("tickets.statusInGamming")).toBe("DROPPED");
-    expect(guest.get("tickets.statusInGamming")).toBeNull();
+    expect(active.get("tickets.statusInGammingIn")).toBe("SCALLING");
+    expect(active.get("tickets.statusInGamming")).toBeNull();
+    expect(eliminated.get("tickets.statusInGammingIn")).toBe("DROPPED");
+    expect(both.get("tickets.statusInGammingIn")).toBe("SCALLING,DROPPED");
+    expect(guest.get("tickets.statusInGammingIn")).toBeNull();
   });
 
   it("usa a rota da sessão com tickets, busca, ordem e status", () => {
@@ -119,7 +125,8 @@ describe("consulta de desafios", () => {
     expect(requested.startsWith("http://api.test/challenge?")).toBe(true);
     expect(requested.includes("jwt-valido")).toBe(false);
     expect(params.get("statusIn")).toBe("RUNNING");
-    expect(params.get("tickets.statusInGamming")).toBe("SCALLING");
+    expect(params.get("tickets.statusInGammingIn")).toBe("SCALLING");
+    expect(params.get("tickets.statusInGamming")).toBeNull();
     expect(page.items.map((item) => item._id)).toEqual(["9"]);
   });
 });

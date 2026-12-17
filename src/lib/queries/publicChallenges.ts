@@ -18,7 +18,7 @@ export type ChallengeSearchInput = {
   orderSense?: "asc" | "desc";
   searchText?: string;
   statusIn?: string[];
-  ticketsStatus?: string | null;
+  ticketsStatus?: string[];
 };
 
 type ChallengeRequest = (path: string, options?: ApiRequestOptions) => Promise<Response>;
@@ -40,7 +40,9 @@ export function challengeSearchPath(signedIn: boolean, input: ChallengeSearchInp
     limit: String(input.limit ?? CHALLENGE_PAGE_LIMIT),
   });
   if (input.statusIn && input.statusIn.length > 0) params.set("statusIn", input.statusIn.join(","));
-  if (signedIn && input.ticketsStatus) params.set("tickets.statusInGamming", input.ticketsStatus);
+  if (signedIn && input.ticketsStatus && input.ticketsStatus.length > 0) {
+    params.set("tickets.statusInGammingIn", input.ticketsStatus.join(","));
+  }
   return `${signedIn ? "/challenge" : "/public/challenge"}?${params.toString()}`;
 }
 
@@ -115,8 +117,8 @@ function pathForQuery(query: ChallengeListQuery, signedIn: boolean) {
 }
 
 function ticketStatusParam(tickets: ChallengeTicketFilter | null, signedIn: boolean) {
-  if (!signedIn || !tickets) return null;
-  return tickets === "active" ? "SCALLING" : "DROPPED";
+  if (!signedIn || !tickets) return [];
+  return tickets === "active" ? ["SCALLING"] : ["DROPPED"];
 }
 
 function summarizeTickets(value: unknown): IMyTicketsSummary {

@@ -84,7 +84,7 @@ export function ChallengeCard({
           marketHref={`/mercado?q=${encodeURIComponent(challenge.name)}`}
           onBuy={onBuy}
         />
-        {signedIn && challenge.myTickets ? (
+        {signedIn && challenge.myTickets && challenge.myTickets.total > 0 ? (
           <p className="mt-2 text-xs font-semibold">
             Você tem{" "}
             <span className="text-highlight">

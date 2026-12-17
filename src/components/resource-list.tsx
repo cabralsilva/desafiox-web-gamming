@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { FilterTags, type FilterGroupItem } from "@/components/filter-tags";
 import { ArrowDownIcon, ArrowUpIcon, SearchIcon } from "@/components/icons";
@@ -25,6 +25,7 @@ export function ResourceList<T, Query extends ListingControls>({
   searchPlaceholder,
   gridClassName = "md:grid md:grid-cols-2 md:gap-4 xl:grid-cols-3",
   empty,
+  loading = false,
 }: {
   items: T[];
   paging: IPaging;
@@ -38,16 +39,34 @@ export function ResourceList<T, Query extends ListingControls>({
   searchPlaceholder: string;
   gridClassName?: string;
   empty?: ReactNode;
+  loading?: boolean;
 }) {
+  const [pending, setPending] = useState(false);
+  const showSkeleton = loading || pending;
+
+  useEffect(() => {
+    if (!loading) setPending(false);
+  }, [loading, items]);
+
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-2">
-        <ListingSearch query={query} hrefFor={hrefFor} label={searchLabel} placeholder={searchPlaceholder} />
+      <div className="flex flex-wrap items-center gap-2" onClickCapture={markListingNavigation(setPending)}>
+        <ListingSearch
+          query={query}
+          hrefFor={hrefFor}
+          label={searchLabel}
+          placeholder={searchPlaceholder}
+          onNavigate={() => setPending(true)}
+        />
         <ViewToggle query={query} hrefFor={hrefFor} />
-        <SortControls query={query} hrefFor={hrefFor} sortFields={sortFields} />
+        <SortControls query={query} hrefFor={hrefFor} sortFields={sortFields} onNavigate={() => setPending(true)} />
       </div>
-      <FilterTags groups={groups} />
-      {items.length === 0 ? (
+      <div onClickCapture={markListingNavigation(setPending)}>
+        <FilterTags groups={groups} />
+      </div>
+      {showSkeleton ? (
+        <ListSkeleton grid={query.view === "grid"} className={gridClassName} />
+      ) : items.length === 0 ? (
         empty ?? <p className="mt-8 text-sm text-muted-foreground">Nenhum resultado.</p>
       ) : (
         <ul
@@ -61,7 +80,39 @@ export function ResourceList<T, Query extends ListingControls>({
           ))}
         </ul>
       )}
-      <Pagination paging={paging} hrefForPage={(page) => hrefFor({ page } as Partial<Query>)} />
+      {showSkeleton ? null : (
+        <div onClickCapture={markListingNavigation(setPending)}>
+          <Pagination paging={paging} hrefForPage={(page) => hrefFor({ page } as Partial<Query>)} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function markListingNavigation(onNavigate: (pending: boolean) => void) {
+  return (event: MouseEvent<HTMLElement>) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const link = target.closest("a[href]");
+    if (!link || link.closest("[data-listing-view]")) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    onNavigate(true);
+  };
+}
+
+function ListSkeleton({ grid, className }: { grid: boolean; className: string }) {
+  return (
+    <div className="mt-6" aria-busy="true">
+      <p className="sr-only">Carregando resultados</p>
+      <ul aria-hidden="true" className={cn("flex flex-col gap-3", grid && className)}>
+        {Array.from({ length: 6 }, (_, index) => (
+          <li key={index} className="animate-pulse rounded-lg border border-border bg-card p-5">
+            <div className="h-5 w-2/3 rounded bg-muted" />
+            <div className="mt-3 h-3 w-1/2 rounded bg-muted" />
+            <div className="mt-4 h-16 rounded bg-muted/70" />
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -71,11 +122,13 @@ function ListingSearch<Query extends ListingControls>({
   hrefFor,
   label,
   placeholder,
+  onNavigate,
 }: {
   query: Query;
   hrefFor: (patch: Partial<Query>) => string;
   label: string;
   placeholder: string;
+  onNavigate: () => void;
 }) {
   const router = useRouter();
   const [value, setValue] = useState(query.q);
@@ -88,10 +141,11 @@ function ListingSearch<Query extends ListingControls>({
     const trimmed = value.trim();
     if (trimmed === query.q) return;
     const timeout = window.setTimeout(() => {
+      onNavigate();
       router.replace(hrefFor({ q: trimmed, page: 1 } as Partial<Query>), { scroll: false });
     }, SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(timeout);
-  }, [hrefFor, query, router, value]);
+  }, [hrefFor, onNavigate, query, router, value]);
 
   return (
     <div className="relative min-w-0 flex-1 basis-48">
@@ -118,7 +172,7 @@ function ViewToggle<Query extends ListingControls>({
   hrefFor: (patch: Partial<Query>) => string;
 }) {
   return (
-    <div role="group" aria-label="Tipo de exibição" className="hidden shrink-0 overflow-hidden rounded-md border border-border md:flex">
+    <div role="group" aria-label="Tipo de exibição" data-listing-view="" className="hidden shrink-0 overflow-hidden rounded-md border border-border md:flex">
       <ViewLink href={hrefFor({ view: "grid" } as Partial<Query>)} pressed={query.view === "grid"}>
         Grade
       </ViewLink>
@@ -148,10 +202,12 @@ function SortControls<Query extends ListingControls>({
   query,
   hrefFor,
   sortFields,
+  onNavigate,
 }: {
   query: Query;
   hrefFor: (patch: Partial<Query>) => string;
   sortFields: SortField[];
+  onNavigate: () => void;
 }) {
   const router = useRouter();
   if (sortFields.length === 0) return null;
@@ -166,6 +222,7 @@ function SortControls<Query extends ListingControls>({
           aria-label="Ordenar por"
           value={query.orderBy}
           onChange={(event) => {
+            onNavigate();
             router.replace(hrefFor({ orderBy: event.target.value, page: 1 } as Partial<Query>), { scroll: false });
           }}
           className="h-full w-auto cursor-pointer bg-transparent pl-1.5 pr-2 text-xs font-semibold text-foreground outline-none"

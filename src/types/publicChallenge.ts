@@ -34,17 +34,20 @@ export const PUBLIC_CHALLENGE_POPULATE = "championship";
 export const PUBLIC_CHALLENGE_SELECT = [
   "name",
   "slug",
+  "descriptionLong",
   "status",
   "type",
-  "visibility",
   "budgetAccumulated",
-  "descriptionShort",
-  "descriptionLong",
   "pricing",
-  "roundStartIndex",
-  "roundCurrentIndex",
-  "roundEndIndex",
-  "roundCurrentStatus",
+  "visibility",
+  "championship._id",
   "championship.name",
   "championship.modality",
+].join(",");
+
+export const SESSION_CHALLENGE_SELECT = [
+  PUBLIC_CHALLENGE_SELECT,
+  "tickets._id",
+  "tickets.code",
+  "tickets.statusInGamming",
 ].join(",");

@@ -103,12 +103,11 @@ export function MarketHome({
         searchLabel="Buscar ticket"
         searchPlaceholder="Código do ticket, desafio ou campeonato"
         gridClassName="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4 xl:grid-cols-5"
+        loading={needsOwner && !ownerPage}
         empty={
           <div className="mt-8 rounded-lg border border-border bg-card p-6">
-            <p className="text-sm text-muted-foreground">
-              {needsOwner && !ownerPage ? "Carregando seus tickets…" : "Nenhum ticket encontrado."}
-            </p>
-            {hasFilter && !(needsOwner && !ownerPage) ? (
+            <p className="text-sm text-muted-foreground">Nenhum ticket encontrado.</p>
+            {hasFilter ? (
               <Link href="/mercado" className="mt-4 inline-flex h-11 items-center text-sm font-semibold text-primary">
                 Limpar filtros
               </Link>

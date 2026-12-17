@@ -12,6 +12,7 @@ export interface IMarketTicketCard {
   _id: TicketJson["_id"];
   code: TicketJson["code"];
   saleAuthorized: TicketJson["saleAuthorized"];
+  statusInGamming: string;
   points: number;
   marketValue?: { value: number };
   inNegotiation: boolean;
@@ -37,32 +38,38 @@ export interface IMarketTicketCard {
   };
 }
 
-export const MARKET_TICKET_POPULATE = "challenge.championship,challenge.roundEnd,challenge.currentRound,account";
+export const MARKET_TICKET_POPULATE =
+  "account,challenge.championship,challenge.currentRound,challenge.roundEnd,ticketTransfers.accountDestination";
 
-export const MARKET_CHALLENGE_STATUS = "RUNNING,OPEN_TO_BUY_TICKETS";
-
-/** Campos pedidos na pesquisa pública, mais o id do dono e as regras do diálogo. */
 export const MARKET_TICKET_SELECT = [
   "code",
-  "saleAuthorized",
-  "account.nickName",
-  "account._id",
   "points",
+  "saleAuthorized",
+  "statusInGamming",
+  "marketValue.value",
+  "account._id",
+  "account.nickName",
+  "challenge._id",
   "challenge.name",
   "challenge.slug",
-  "challenge.descriptionLong",
-  "challenge.currentRound",
+  "challenge.budgetAccumulated",
+  "challenge.currentRound._id",
   "challenge.currentRound.globalRoundIndex",
+  "challenge.roundEnd._id",
+  "challenge.roundEnd.globalRoundIndex",
+  "challenge.championship._id",
   "challenge.championship.name",
   "challenge.championship.modality",
-  "challenge.roundEnd.globalRoundIndex",
-  "marketValue.value",
-  "challenge.budgetAccumulated",
+  "ticketTransfers._id",
+  "ticketTransfers.accountOrigin.nickName",
+  "ticketTransfers.accountDestination.nickName",
+  "ticketTransfers.createdAtDateTime",
 ].join(",");
 
-export type MarketTicketAction = "buy" | "propose" | "own" | "negotiating";
+export type MarketTicketAction = "buy" | "propose" | "own" | "negotiating" | "dropped";
 
 export function marketTicketAction(ticket: IMarketTicketCard, accountId: string | null): MarketTicketAction {
+  if (ticket.statusInGamming === "DROPPED") return "dropped";
   if (ticket.inNegotiation) return "negotiating";
   if (accountId && ticket.accountId && ticket.accountId === accountId) return "own";
   return ticket.saleAuthorized ? "buy" : "propose";

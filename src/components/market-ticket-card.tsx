@@ -26,6 +26,7 @@ const ACTION_BUTTON = {
   propose: { label: "Fazer proposta", variant: "accent", disabled: false },
   negotiating: { label: "Em negociação", variant: "highlight", disabled: true },
   own: { label: "Seu ticket", variant: "default", disabled: true },
+  dropped: { label: "Eliminado", variant: "secondary", disabled: true },
 } as const;
 
 export function MarketTicketCard({
@@ -43,8 +44,9 @@ export function MarketTicketCard({
 }) {
   const action = marketTicketAction(ticket, accountId);
   const negotiating = action === "negotiating";
+  const dropped = action === "dropped";
   const button = ACTION_BUTTON[action];
-  const price = ticket.marketValue?.value;
+  const price = dropped ? undefined : ticket.marketValue?.value;
   const parties = negotiating && ticket.proposerNickName ? `@${ticket.account.nickName} ---> @${ticket.proposerNickName}` : "";
   const actionLabel = [price == null ? "" : formatMoneyBR(price), button.label, parties].filter(Boolean).join(" ");
   const modality = MODALITY_LABEL[ticket.challenge.championship.modality] ?? ticket.challenge.championship.modality;
@@ -53,7 +55,10 @@ export function MarketTicketCard({
 
   return (
     <article
-      className="relative flex h-full min-w-0 flex-col rounded-[10px] border border-border bg-card text-left shadow-sm"
+      className={cn(
+        "relative flex h-full min-w-0 flex-col rounded-[10px] border border-border bg-card text-left shadow-sm",
+        dropped && "bg-muted/70 opacity-70 grayscale",
+      )}
     >
       <div className="absolute right-1 top-1 z-10">
         <SaleMark authorized={ticket.saleAuthorized} />

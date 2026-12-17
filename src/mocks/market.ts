@@ -23,6 +23,7 @@ function ticket(
     _id: input._id,
     code: input.code,
     saleAuthorized: input.saleAuthorized,
+    statusInGamming: "SCALLING",
     points: input.points,
     marketValue: input.marketValue == null ? undefined : { value: input.marketValue },
     inNegotiation: input.inNegotiation,

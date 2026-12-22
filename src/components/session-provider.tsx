@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { apiRequest } from "@/lib/api";
+import { apiRequest, isSessionRejectedStatus } from "@/lib/api";
 import { readBalanceAfter, sessionBalancePath } from "@/lib/queries/sessionBalance";
 import { consumeReturnIntent } from "@/lib/returnIntent";
 import { getAuthToken, subscribeSession } from "@/lib/session";
@@ -75,7 +75,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setBalanceStatus((current) => (current === "ready" ? current : "loading"));
     void apiRequest(sessionBalancePath(), { auth: true })
       .then(async (response) => {
-        if (cancelled || response.status === 401) return;
+        if (cancelled || isSessionRejectedStatus(response.status)) return;
         if (!response.ok) {
           setBalanceStatus("unavailable");
           return;

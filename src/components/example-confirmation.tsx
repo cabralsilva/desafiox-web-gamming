@@ -4,7 +4,7 @@ import { useState } from "react";
 import { GatedDialog, useGatedDialog } from "@/components/gated-dialog";
 import { useSession } from "@/components/session-provider";
 import { Button } from "@/components/ui/button";
-import { apiRequest } from "@/lib/api";
+import { apiRequest, isSessionRejectedStatus } from "@/lib/api";
 import { publicChallengePath } from "@/lib/queries/publicChallenges";
 
 const DIALOG_ID = "exemplo";
@@ -21,7 +21,7 @@ export function ExampleConfirmation() {
     setMessage(null);
     try {
       const response = await apiRequest(publicChallengePath({ page: 1, limit: 1 }), { auth: true });
-      if (response.status === 401) return;
+      if (isSessionRejectedStatus(response.status)) return;
       if (!response.ok) {
         setMessage("Não foi possível confirmar.");
         return;

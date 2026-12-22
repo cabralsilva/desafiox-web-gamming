@@ -24,7 +24,7 @@ function capture() {
   const calls: { url: string; init: RequestInit | undefined }[] = [];
   const request = createApiClient({
     baseUrl: "http://api.test",
-    getToken: () => "sessao",
+    getToken: () => null,
     onUnauthorized: () => {
       throw new Error("não deveria limpar a sessão");
     },
@@ -102,6 +102,40 @@ describe("entrada e Embedded Signup Google", () => {
     expect(sent(calls[1])).toMatchObject({
       url: `http://api.test${PHONE_SIGN_IN_CONFIRM_PATH}`,
       body: { phone: "11999990000", code: "123456" },
+    });
+  });
+
+  it("derruba a sessão no 401 de login quando já existe usuário logado", async () => {
+    let cleared = false;
+    const request = createApiClient({
+      baseUrl: "http://api.test",
+      getToken: () => "jwt-valido",
+      onUnauthorized: () => {
+        cleared = true;
+      },
+      fetchFn: async () => new Response(JSON.stringify({ message: "Credenciais inválidas." }), { status: 401 }),
+    });
+
+    expect(await signInWithEmail("jogador@exemplo.com", "errada", request)).toEqual({
+      ok: false,
+      message: "Credenciais inválidas.",
+    });
+    expect(cleared).toBe(true);
+  });
+
+  it("não derruba a sessão no 401 de login quando não há usuário logado", async () => {
+    const request = createApiClient({
+      baseUrl: "http://api.test",
+      getToken: () => null,
+      onUnauthorized: () => {
+        throw new Error("não deveria limpar a sessão");
+      },
+      fetchFn: async () => new Response(JSON.stringify({ message: "Credenciais inválidas." }), { status: 401 }),
+    });
+
+    expect(await signInWithEmail("jogador@exemplo.com", "errada", request)).toEqual({
+      ok: false,
+      message: "Credenciais inválidas.",
     });
   });
 

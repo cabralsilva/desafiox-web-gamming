@@ -15,6 +15,11 @@ export type ApiClientDeps = {
   onUnauthorized: () => void;
 };
 
+/** 401 e 403 encerram a sessão do usuário logado. */
+export function isSessionRejectedStatus(status: number): boolean {
+  return status === 401 || status === 403;
+}
+
 export function createApiClient(deps: ApiClientDeps) {
   const baseUrl = deps.baseUrl.replace(/\/$/, "");
 
@@ -36,7 +41,7 @@ export function createApiClient(deps: ApiClientDeps) {
       signal: options.signal,
     });
 
-    if (options.auth && response.status === 401) {
+    if (isSessionRejectedStatus(response.status) && (options.auth || deps.getToken())) {
       deps.onUnauthorized();
     }
 

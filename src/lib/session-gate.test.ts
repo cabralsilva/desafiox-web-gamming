@@ -68,9 +68,47 @@ describe("sessão", () => {
     expect(requested.includes("populate=")).toBe(true);
   });
 
-  it("não limpa a sessão quando a consulta é pública", async () => {
+  it("apaga o JWT quando qualquer chamada autenticada retorna 403", async () => {
     const store = memoryStore();
     writeToken(store, "jwt-valido");
+    let cleared = false;
+    const request = createApiClient({
+      baseUrl: "http://api.test",
+      getToken: () => readToken(store),
+      onUnauthorized: () => {
+        deleteToken(store);
+        cleared = true;
+      },
+      fetchFn: async () => new Response("{}", { status: 403 }),
+    });
+
+    const response = await request(sessionBalancePath(), { auth: true });
+    expect(response.status).toBe(403);
+    expect(cleared).toBe(true);
+    expect(readToken(store)).toBeNull();
+  });
+
+  it("apaga o JWT quando uma chamada pública retorna 403 e há sessão", async () => {
+    const store = memoryStore();
+    writeToken(store, "jwt-valido");
+    let cleared = false;
+    const request = createApiClient({
+      baseUrl: "http://api.test",
+      getToken: () => readToken(store),
+      onUnauthorized: () => {
+        deleteToken(store);
+        cleared = true;
+      },
+      fetchFn: async () => new Response("{}", { status: 403 }),
+    });
+
+    await request(sessionBalancePath(), { auth: false });
+    expect(cleared).toBe(true);
+    expect(readToken(store)).toBeNull();
+  });
+
+  it("não limpa a sessão quando a consulta pública falha sem usuário logado", async () => {
+    const store = memoryStore();
     let cleared = false;
     const request = createApiClient({
       baseUrl: "http://api.test",
@@ -83,7 +121,7 @@ describe("sessão", () => {
 
     await request(sessionBalancePath(), { auth: false });
     expect(cleared).toBe(false);
-    expect(readToken(store)).toBe("jwt-valido");
+    expect(readToken(store)).toBeNull();
   });
 });
 
